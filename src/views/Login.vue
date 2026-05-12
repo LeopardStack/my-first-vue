@@ -139,22 +139,24 @@
 // API 层 —— 后面只需要把这里换成真实 axios 请求即可
 // ============================================================
 // eslint-disable-next-line no-unused-vars
-const mockLogin = ({ username, password }) => {
-  return new Promise((resolve, reject) => {
-    setTimeout(() => {
-      const users = {
-        admin:   { token: 'token-admin-xxx',   userInfo: { id: 1, name: '管理员',  role: 'admin',   avatar: '' } },
-        teacher: { token: 'token-teacher-xxx', userInfo: { id: 2, name: '张老师',  role: 'teacher', avatar: '' } },
-        student: { token: 'token-student-xxx', userInfo: { id: 3, name: '小明',    role: 'student', avatar: '' } }
-      }
-      if (users[username]) {
-        resolve(users[username])
-      } else {
-        reject(new Error('用户名或密码错误'))
-      }
-    }, 800) // 模拟网络延迟
-  })
-}
+import {loginApi} from "@/api/auth";
+
+// const mockLogin = ({ username, password }) => {
+//   return new Promise((resolve, reject) => {
+//     setTimeout(() => {
+//       const users = {
+//         admin:   { token: 'token-admin-xxx',   userInfo: { id: 1, name: '管理员',  role: 'admin',   avatar: '' } },
+//         teacher: { token: 'token-teacher-xxx', userInfo: { id: 2, name: '张老师',  role: 'teacher', avatar: '' } },
+//         student: { token: 'token-student-xxx', userInfo: { id: 3, name: '小明',    role: 'student', avatar: '' } }
+//       }
+//       if (users[username]) {
+//         resolve(users[username])
+//       } else {
+//         reject(new Error('用户名或密码错误'))
+//       }
+//     }, 800) // 模拟网络延迟
+//   })
+// }
 // ============================================================
 
 export default {
@@ -229,31 +231,26 @@ export default {
         if (!valid) return
         this.loading = true
         try {
-          const { token, userInfo } = await mockLogin(this.form)
-
-          // 保存 token 和用户信息
+          // 1. 登录拿 token
+          const { token } = await loginApi({
+            username: this.form.username,
+            password: this.form.password
+          })
           this.$store.commit('SET_TOKEN', token)
-          this.$store.commit('SET_USER', userInfo)
 
-          // 记住账号
-          if (this.form.remember) {
-            localStorage.setItem('savedUsername', this.form.username)
-          } else {
-            localStorage.removeItem('savedUsername')
-          }
+          // 2. 拉用户信息
+          const info = await this.$store.dispatch('fetchUserInfo')
 
-          this.$message.success(`欢迎回来，${userInfo.name}！`)
+          if (this.form.remember) localStorage.setItem('savedUsername', this.form.username)
+          else                    localStorage.removeItem('savedUsername')
 
-          // 根据角色跳转
-          const roleMap = {
-            admin:   '/admin/dashboard',
-            teacher: '/teacher/dashboard',
-            student: '/student/dashboard'
-          }
-          this.$router.push(roleMap[userInfo.role] || '/')
+          this.$message.success(`欢迎回来，${info.nickname}！`)
+
+          // 3. 根据第一个菜单跳转，或者按角色跳
+          const roleMap = { admin: '/admin', teacher: '/teacher', student: '/student' }
+          this.$router.push(roleMap[info.roles[0]] || '/403')
 
         } catch (err) {
-          this.$message.error(err.message || '登录失败，请重试')
           this.generateCaptcha()
           this.form.captcha = ''
         } finally {

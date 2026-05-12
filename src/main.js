@@ -4,12 +4,10 @@ import router from './router'
 import store from './store'
 import ElementUI from 'element-ui'
 import 'element-ui/lib/theme-chalk/index.css'
+import perm from './directive/perm'
 
 Vue.use(ElementUI)
+Vue.directive('perm', perm)
 Vue.config.productionTip = false
 
-new Vue({
-  router,
-  store,
-  render: h => h(App)
-}).$mount('#app')
+new Vue({ router, store, render: h => h(App) }).$mount('#app')
